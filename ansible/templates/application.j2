@@ -1,8 +1,8 @@
 #JDBC Configutation for Database Connection
 jdbc.driverClassName=com.mysql.jdbc.Driver
 jdbc.url=jdbc:mysql://dbhost:3306/accounts?useUnicode=true&characterEncoding=UTF-8&zeroDateTimeBehavior=convertToNull
-jdbc.username=db_user
-jdbc.password=db_password
+jdbc.username=${DB_USERNAME}
+jdbc.password=${DB_PASSWORD}
 
 #Memcached Configuration For Active and StandBy Host
 #For Active Host
@@ -15,8 +15,8 @@ memcached.standBy.port=11211
 #RabbitMq Configuration
 rabbitmq.address=18.220.62.126
 rabbitmq.port=5672
-rabbitmq.username=test
-rabbitmq.password=test
+rabbitmq.username=${RABBITMQ_USERNAME}
+rabbitmq.password=${RABBITMQ_PASSWORD}
 
 #Elasticesearch Configuration
 elasticsearch.host =192.168.1.85
