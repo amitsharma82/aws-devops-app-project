@@ -44,6 +44,6 @@ password can be used to sign in.
 
 Database, Memcached, RabbitMQ, and Tomcat service ports are restricted to the
 Vagrant private subnet (`192.168.56.0/24`). Access the web app through Nginx at
-`http://192.168.56.21/`..
+`http://192.168.56.21/`...
 
 
