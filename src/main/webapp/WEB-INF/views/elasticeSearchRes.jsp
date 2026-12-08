@@ -13,7 +13,12 @@
 </head>
 <body>
 <h1>Data  is <c:out value="${result}"/> into Elasticsearch</h1>
-<h2>Please go to elastic search dash board and verify link ip:9200/users/user/id  </h2>
+<h2>Verify the data</h2>
+<ul>
+    <li>Through the app: <a href="${contextPath}/rest/users/view/8">${contextPath}/rest/users/view/&lt;id&gt;</a> (user IDs 7&ndash;13)</li>
+    <li>Directly in Elasticsearch: <a href="http://localhost:9200/users/_doc/8?pretty">http://localhost:9200/users/_doc/&lt;id&gt;?pretty</a></li>
+    <li>All indexed users: <a href="http://localhost:9200/users/_search?pretty">http://localhost:9200/users/_search?pretty</a></li>
+</ul>
 
 </body>
 </html>

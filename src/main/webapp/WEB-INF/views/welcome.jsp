@@ -10,9 +10,10 @@
 <html lang="en">
 <head>
     <title>Welcome</title>
+    <link rel="icon" type="image/png" href="${contextPath}/resources/Images/icons/favicon.ico"/>
     <link rel="stylesheet" href="${contextPath}/resources/css/bootstrap.min.css">
     <link href="${contextPath}/resources/css/profile.css" rel="stylesheet">
-	<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	<link rel="stylesheet" href="${contextPath}/resources/fonts/font-awesome-4.7.0/css/font-awesome.min.css">
 
 </head>
 <body>
@@ -179,7 +180,7 @@
                       <c>
                           <a href="${contextPath}/users" class="btn btn-success">All Users</a>
                           <a href="${contextPath}/user/rabbit" class="btn btn-success">RabbitMq</a>
-                          <a href="#" class="btn btn-success">Elasticsearch</a>
+                          <a href="${contextPath}/user/elasticsearch" class="btn btn-success">Elasticsearch</a>
                       </c>
 
                       <br><br><hr>
@@ -509,16 +510,15 @@
         </form>
     </c:if>
 </div>
+<!-- jQuery and Bootstrap must load before the script that uses them -->
+<script src="${contextPath}/resources/vendor/jquery/jquery-3.2.1.min.js"></script>
+<script src="${contextPath}/resources/js/bootstrap.min.js"></script>
 <script type="text/javascript">
 $(function () {
-	  $('[data-toggle="tooltip"]').tooltip()
-	})
-	$(function () {
-	  $('[data-toggle="popover"]').popover()
-	})
+	$('[data-toggle="tooltip"]').tooltip();
+	$('[data-toggle="popover"]').popover();
+});
 </script>
-<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.2/jquery.min.js"></script>
-<script src="${contextPath}/resources/js/bootstrap.min.js"></script>
 
 </body>
 </html>

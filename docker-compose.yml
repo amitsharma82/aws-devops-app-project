@@ -85,6 +85,9 @@ services:
     image: docker.elastic.co/elasticsearch/elasticsearch:7.17.25
     container_name: vproes01
     profiles: ["search"]
+    ports:
+      # Localhost only, so you can check the index in a browser; security is off in this dev setup
+      - "127.0.0.1:9200:9200"
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"

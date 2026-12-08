@@ -22,7 +22,7 @@ browser ──► vproweb (Nginx :80) ──► vproapp (Tomcat :8080)
 | `vprodb` | built from `Docker-files/db` (mysql:8.4) | `vprodb-data` → `/var/lib/mysql` | 3306 (internal) | `accounts` database, seeded on first start |
 | `vprocache01` | memcached:1.6-alpine | none | 11211 (internal) | Caches user lookups |
 | `vpromq01` | rabbitmq:4-alpine | none | 5672 (internal) | Message queue demo |
-| `vproes01` | elasticsearch:7.17.25 | none | 9200 (internal) | Search demo, only with `--profile search` |
+| `vproes01` | elasticsearch:7.17.25 | none | **9200 → 127.0.0.1 only** | Search demo, only with `--profile search` |
 
 RabbitMQ and Elasticsearch have no volume on purpose: the app only uses
 auto-delete queues, and the search index is a copy of MySQL that can be
@@ -122,7 +122,8 @@ mysql -u root -p accounts < Docker-files/db/db_backup.sql
   actions use POST.
 - Users can only view and edit their own profile. Failed logins are written to
   the app log.
-- The app container runs as a non-root user. Only Nginx publishes a port.
+- The app container runs as a non-root user. Only Nginx publishes a port to
+  your network; Elasticsearch (when enabled) is bound to `127.0.0.1` only.
 - MySQL 8.4 data cannot be opened by MySQL 8.0 again. Back up the `vprodb-data`
   volume before you change the MySQL version.
 
