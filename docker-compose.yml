@@ -1,0 +1,17 @@
+services:
+  vprodb:
+    build:
+      context: ./Docker-files/db
+      dockerfile: Dockerfile
+    image: vprofile-db:8.0.33
+    container_name: vprodb
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: accounts
+    ports:
+      - "3306:3306"
+    volumes:
+      - vprodb-data:/var/lib/mysql
+
+volumes:
+  vprodb-data:
