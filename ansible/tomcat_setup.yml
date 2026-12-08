@@ -5,6 +5,16 @@
     tom_url: https://archive.apache.org/dist/tomcat/tomcat-8/v8.5.37/bin/apache-tomcat-8.5.37.tar.gz
 
   tasks:
+    # The legacy Ansible deployment targets CentOS 6/7 and Ubuntu 14-18.
+    # Those hosts cannot support the Java 25 runtime and are intentionally
+    # blocked rather than silently receiving the old JDK 8/Tomcat 8 stack.
+    - name: Reject legacy hosts that cannot run Java 25
+      fail:
+        msg: "Java 25 deployment is unsupported on this legacy host ({{ ansible_distribution }} {{ ansible_distribution_major_version }}). Use the Docker/Tomcat 10 deployment or upgrade the host to a Java 25-capable OS."
+      when: >
+        (ansible_distribution == 'CentOS' and ansible_distribution_major_version | int < 9) or
+        (ansible_distribution == 'Ubuntu' and ansible_distribution_major_version | int < 22)
+
     - name: Install JDK on Centos 6/7
       yum:
         name: java-1.8.0-openjdk.x86_64
