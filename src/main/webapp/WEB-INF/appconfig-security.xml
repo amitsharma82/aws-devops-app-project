@@ -6,13 +6,17 @@
 						http://www.springframework.org/schema/security http://www.springframework.org/schema/security/spring-security.xsd">
 
 	<http auto-config="true">
-		<intercept-url pattern="/" access="hasRole('ROLE_USER')" />
-		<intercept-url pattern="/welcome" access="hasRole('ROLE_USER')" />
+		<!-- Public pages; everything else requires a signed-in user. -->
+		<intercept-url pattern="/resources/**" access="permitAll" />
+		<intercept-url pattern="/login" access="permitAll" />
+		<intercept-url pattern="/registration" access="permitAll" />
+		<intercept-url pattern="/**" access="hasRole('ROLE_USER')" />
 		<form-login login-page="/login" default-target-url="/welcome"
 			authentication-failure-url="/login?error"
 			username-parameter="username" password-parameter="password" />
 		<logout logout-success-url="/login?logout" />
-		<csrf disabled="true" />
+		<!-- CSRF protection is on (the default). Forms must send ${_csrf.token};
+		     Spring's <form:form> tag adds it automatically. -->
 	</http>
 
 	<authentication-manager alias="authenticationManager">

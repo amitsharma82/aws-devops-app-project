@@ -1,28 +1,28 @@
 package com.visualpathit.account.controllerTest;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 
 import com.visualpathit.account.controller.UserController;
-import com.visualpathit.account.model.User;
 import com.visualpathit.account.service.UserService;
 import com.visualpathit.account.setup.StandaloneMvcTestViewResolver;
 
 
 
 
+@ExtendWith(MockitoExtension.class)
 public class UserControllerTest {
 	
 	@Mock
@@ -31,9 +31,8 @@ public class UserControllerTest {
 	private UserController controller;
 	private MockMvc mockMvc;
 	
-	@Before
+	@BeforeEach
 	public void setup(){
-		MockitoAnnotations.initMocks(this);
 		
 		/*InternalResourceViewResolver viewResolver = new InternalResourceViewResolver();
         viewResolver.setPrefix("/WEB-INF/views/");
@@ -45,7 +44,6 @@ public class UserControllerTest {
 	
 	@Test
 	public void registrationTestforHappyFlow() throws Exception{
-		User user = new User();
 		mockMvc.perform(get("/registration"))
         .andExpect(status().isOk())
         .andExpect(view().name("registration"))

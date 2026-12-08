@@ -1,20 +1,22 @@
 package com.visualpathit.account.controller;
 
 import com.visualpathit.account.model.User;
-import com.visualpathit.account.service.ProducerService;
 import com.visualpathit.account.service.SecurityService;
 import com.visualpathit.account.service.UserService;
 import com.visualpathit.account.utils.MemcachedUtils;
 import com.visualpathit.account.validator.UserValidator;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.validation.Valid;
+import java.security.Principal;
 import java.util.List;
-import java.util.UUID;
 
 @Controller
 public class UserController {
@@ -28,9 +30,6 @@ public class UserController {
     @Autowired
     private UserValidator userValidator;
 
-    @Autowired
-    private ProducerService producerService;
-
     @GetMapping("/registration")
     public String registration(Model model) {
         model.addAttribute("userForm", new User());
@@ -38,7 +37,7 @@ public class UserController {
     }
 
     @PostMapping("/registration")
-    public String registration(@ModelAttribute("userForm") @Valid User userForm, BindingResult bindingResult, Model model) {
+    public String registration(@ModelAttribute("userForm") @Valid @NonNull User userForm, @NonNull BindingResult bindingResult, Model model) {
         userValidator.validate(userForm, bindingResult);
 
         if (bindingResult.hasErrors()) {
@@ -54,7 +53,8 @@ public class UserController {
         return "redirect:/welcome";
     }
 
-    @GetMapping("/")
+    // POST /login is handled by Spring Security's form login (appconfig-security.xml).
+    @GetMapping("/login")
     public String login(Model model, @RequestParam(value = "error", required = false) String error,
                         @RequestParam(value = "logout", required = false) String logout) {
         if (error != null) {
@@ -66,17 +66,7 @@ public class UserController {
         return "login";
     }
 
-    @PostMapping("/login")
-    public String loginPost(@ModelAttribute("user") User user, Model model) {
-        boolean loginSuccessful = securityService.autologin(user.getUsername(), user.getPassword());
-        if (!loginSuccessful) {
-            model.addAttribute("error", "Your username and password is invalid.");
-            return "login";
-        }
-        return "redirect:/welcome";
-    }
-
-    @GetMapping("/welcome")
+    @GetMapping({"/", "/welcome"})
     public String welcome(Model model) {
         return "welcome";
     }
@@ -116,31 +106,34 @@ public class UserController {
         return "user";
     }
 
+    // Users may only view and edit their own profile.
     @GetMapping("/user/{username}")
-    public String userUpdate(@PathVariable("username") String username, Model model) {
+    public String userUpdate(@PathVariable("username") String username, Model model, Principal principal) {
+        requireOwnProfile(username, principal);
         User user = userService.findByUsername(username);
         model.addAttribute("user", user);
         return "userUpdate";
     }
 
     @PostMapping("/user/{username}")
-    public String userUpdateProfile(@PathVariable("username") String username, @ModelAttribute("user") User userForm) {
+    public String userUpdateProfile(@PathVariable("username") String username, @ModelAttribute("user") User userForm,
+                                    Principal principal) {
+        requireOwnProfile(username, principal);
         User user = userService.findByUsername(username);
         updateUserDetails(user, userForm);
         userService.save(user);
         return "welcome";
     }
 
-//    @GetMapping("/user/rabbit")
-//    public String rabbitmqSetUp() {
-//        for (int i = 0; i < 20; i++) {
-//            producerService.produceMessage(generateString());
-//        }
-//        return "rabbitmq";
-//    }
+    private static void requireOwnProfile(String username, Principal principal) {
+        if (principal == null || !principal.getName().equals(username)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only edit your own profile.");
+        }
+    }
 
     private void updateUserDetails(User user, User userForm) {
-        user.setUsername(userForm.getUsername());
+        // The username is the login name and is not changed here: changing it would
+        // break the user's session and could clash with another account.
         user.setUserEmail(userForm.getUserEmail());
         user.setDateOfBirth(userForm.getDateOfBirth());
         user.setFatherName(userForm.getFatherName());
@@ -159,7 +152,4 @@ public class UserController {
         user.setWorkingExperience(userForm.getWorkingExperience());
     }
 
-    private static String generateString() {
-        return "uuid = " + UUID.randomUUID().toString();
-    }
 }

@@ -1,16 +1,16 @@
 package com.visualpathit.account.utils;
 
-import java.io.IOException;
-import java.net.InetSocketAddress;
-
 import org.apache.http.HttpHost;
-import org.elasticsearch.client.RequestOptions;
 import org.elasticsearch.client.RestClient;
-import org.elasticsearch.client.RestHighLevelClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.visualpathit.account.beans.Components;
+
+import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.json.jackson.JacksonJsonpMapper;
+import co.elastic.clients.transport.ElasticsearchTransport;
+import co.elastic.clients.transport.rest_client.RestClientTransport;
 
 @Service
 public class ElasticsearchUtil {
@@ -19,27 +19,23 @@ public class ElasticsearchUtil {
 
     @Autowired
     public void setComponents(Components object) {
-        ElasticsearchUtil.object = object;    	
+        ElasticsearchUtil.object = object;
     }
 
-    public static RestHighLevelClient getRestHighLevelClient() {
-        System.out.println("Creating Elasticsearch client...");
+    /**
+     * Opens a new client. The caller must close the returned transport,
+     * which also closes the underlying HTTP connection pool.
+     */
+    public static ElasticsearchTransport openTransport() {
         String elasticsearchHost = object.getElasticsearchHost();
-        String elasticsearchPort = object.getElasticsearchPort();
-        
-        System.out.println("Elasticsearch Host: " + elasticsearchHost);
-        System.out.println("Elasticsearch Port: " + elasticsearchPort);
+        int elasticsearchPort = Integer.parseInt(object.getElasticsearchPort());
 
-        RestHighLevelClient client = null;
-        try {
-            client = new RestHighLevelClient(
-                RestClient.builder(
-                    new HttpHost(elasticsearchHost, Integer.parseInt(elasticsearchPort), "http")
-                )
-            );
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return client;
+        RestClient restClient = RestClient.builder(
+                new HttpHost(elasticsearchHost, elasticsearchPort, "http")).build();
+        return new RestClientTransport(restClient, new JacksonJsonpMapper());
+    }
+
+    public static ElasticsearchClient client(ElasticsearchTransport transport) {
+        return new ElasticsearchClient(transport);
     }
 }

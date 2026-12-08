@@ -1,17 +1,97 @@
+# vProfile stack
+#   docker compose up -d --build                   # 5 core services
+#   docker compose --profile search up -d --build  # also start Elasticsearch
+# Secrets come from .env (copy .env.example). Open http://localhost once it is up.
+
 services:
   vprodb:
     build:
       context: ./Docker-files/db
-      dockerfile: Dockerfile
-    image: vprofile-db:8.0.33
+    image: vprofile-db:8.4
     container_name: vprodb
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
       MYSQL_DATABASE: accounts
-    ports:
-      - "3306:3306"
     volumes:
       - vprodb-data:/var/lib/mysql
+    healthcheck:
+      # The TCP check only passes once the init script has finished and the real server is listening
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --protocol=tcp -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  vprocache01:
+    image: memcached:1.6-alpine
+    container_name: vprocache01
+    command: ["memcached", "-m", "64"]
+    restart: unless-stopped
+
+  vpromq01:
+    image: rabbitmq:4-alpine
+    container_name: vpromq01
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
+    # No volume: the app only uses auto-delete queues, so there is nothing to keep
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  vproapp:
+    build:
+      context: .
+      dockerfile: Docker-files/app/Dockerfile
+    image: vprofile-app:latest
+    container_name: vproapp
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      APP_DB_USERNAME: ${APP_DB_USERNAME:-root}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-${MYSQL_ROOT_PASSWORD}}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      ELASTICSEARCH_HOST: vproes01
+      ELASTICSEARCH_PORT: "9200"
+    volumes:
+      - vproapp-uploads:/usr/local/tomcat/tmpFiles
+    depends_on:
+      vprodb:
+        condition: service_healthy
+      vpromq01:
+        condition: service_healthy
+      vprocache01:
+        condition: service_started
+    restart: unless-stopped
+
+  vproweb:
+    build:
+      context: ./Docker-files/web
+    image: vprofile-web:latest
+    container_name: vproweb
+    ports:
+      - "80:80"
+    depends_on:
+      - vproapp
+    restart: unless-stopped
+
+  # Optional: only started with --profile search
+  vproes01:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.25
+    container_name: vproes01
+    profiles: ["search"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    # No volume: the index is a copy of MySQL; open /user/elasticsearch to rebuild it after a restart
+    restart: unless-stopped
 
 volumes:
   vprodb-data:
+  vproapp-uploads:

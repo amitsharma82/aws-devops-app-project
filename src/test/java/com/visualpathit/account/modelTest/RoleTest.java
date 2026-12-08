@@ -1,13 +1,13 @@
 package com.visualpathit.account.modelTest;
 
-import junit.framework.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import java.util.HashSet;
 import java.util.Set;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import com.visualpathit.account.model.Role;
 import com.visualpathit.account.model.User;
@@ -19,7 +19,7 @@ public class RoleTest {
     public static final String EXPECTED_ROLENAME = "Admin";
     public static final int EXPECTED_SIZE = 1;
     private Role role;
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
     	User user = new User();
         user.setId(1L);
@@ -35,7 +35,7 @@ public class RoleTest {
         role.setUsers(users);
     }
 
-    @After
+    @AfterEach
     public void tearDown() throws Exception {
         System.out.println("Test Completed");
 
@@ -43,9 +43,9 @@ public class RoleTest {
 
     @Test
     public void testUserDetailsHappyFlow() throws Exception {
-    	Assert.assertEquals(EXPECTED_ID, role.getId());
-        Assert.assertEquals(EXPECTED_ROLENAME, role.getName());
-        Assert.assertEquals(EXPECTED_SIZE,role.getUsers().size());
+    	Assertions.assertEquals(EXPECTED_ID, role.getId());
+        Assertions.assertEquals(EXPECTED_ROLENAME, role.getName());
+        Assertions.assertEquals(EXPECTED_SIZE,role.getUsers().size());
 
     }
 }

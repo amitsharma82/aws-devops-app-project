@@ -12,7 +12,7 @@
 <title>vp-elasticsearch</title>
 </head>
 <body>
-<h1>Data  is ${result} into Elasticsearch</h1>
+<h1>Data  is <c:out value="${result}"/> into Elasticsearch</h1>
 <h2>Please go to elastic search dash board and verify link ip:9200/users/user/id  </h2>
 
 </body>

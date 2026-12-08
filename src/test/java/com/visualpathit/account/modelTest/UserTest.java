@@ -1,13 +1,13 @@
 package com.visualpathit.account.modelTest;
 
-import junit.framework.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import java.util.HashSet;
 import java.util.Set;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import com.visualpathit.account.model.Role;
 import com.visualpathit.account.model.User;
@@ -21,7 +21,7 @@ public class UserTest {
     public static final String EXPECTED_PASSWD = "Wahidkhan74";
     public static final String EXPECTED_USEREMAIL = "XXXXX@gmail.com";
     private User user;
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
     	   	
     	Role role = new Role();
@@ -38,7 +38,7 @@ public class UserTest {
         user.setRoles(roles);
     }
 
-    @After
+    @AfterEach
     public void tearDown() throws Exception {
         System.out.println("Test Completed");
 
@@ -46,11 +46,11 @@ public class UserTest {
 
     @Test
     public void testUserDetailsHappyFlow() throws Exception {
-    	Assert.assertEquals(EXPECTED_ID, user.getId());
-        Assert.assertEquals(EXPECTED_USERNAME, user.getUsername());
-        Assert.assertEquals(EXPECTED_PASSWD, user.getPassword());
-        Assert.assertEquals(EXPECTED_USEREMAIL, user.getUserEmail());
-        Assert.assertEquals(EXPECTED_SIZE,user.getRoles().size());
+    	Assertions.assertEquals(EXPECTED_ID, user.getId());
+        Assertions.assertEquals(EXPECTED_USERNAME, user.getUsername());
+        Assertions.assertEquals(EXPECTED_PASSWD, user.getPassword());
+        Assertions.assertEquals(EXPECTED_USEREMAIL, user.getUserEmail());
+        Assertions.assertEquals(EXPECTED_SIZE,user.getRoles().size());
 
     }
 }

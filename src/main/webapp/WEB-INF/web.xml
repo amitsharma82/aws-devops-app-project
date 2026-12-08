@@ -12,7 +12,15 @@
         <listener-class>org.springframework.web.context.ContextLoaderListener</listener-class>
     </listener>
 
-
+    <!-- Enforces the rules in appconfig-security.xml (login, CSRF, logout). -->
+    <filter>
+        <filter-name>springSecurityFilterChain</filter-name>
+        <filter-class>org.springframework.web.filter.DelegatingFilterProxy</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>springSecurityFilterChain</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
 
     <servlet>
         <servlet-name>appServlet</servlet-name>
@@ -22,6 +30,11 @@
             <param-value></param-value>
         </init-param>
         <load-on-startup>1</load-on-startup>
+        <!-- Needed for file uploads (StandardServletMultipartResolver). Caps uploads at 128 KB. -->
+        <multipart-config>
+            <max-file-size>131072</max-file-size>
+            <max-request-size>262144</max-request-size>
+        </multipart-config>
     </servlet>
     <error-page>
         <error-code>500</error-code>

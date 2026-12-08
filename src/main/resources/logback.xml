@@ -9,7 +9,14 @@
 	</appender>
 
 	<!-- Turn off all logging for specific packages -->
-	<logger name="com.visualpathit.account" level="OFF" />
+	<!-- Sign-in audit trail (see AuthenticationAuditListener). Keep this on. -->
+	<logger name="SECURITY_AUDIT" level="INFO" additivity="false">
+		<appender-ref ref="STDOUT" />
+	</logger>
+	<!-- App warnings and errors (e.g. rejected uploads, failed auto-login) -->
+	<logger name="com.visualpathit.account" level="WARN" additivity="false">
+		<appender-ref ref="STDOUT" />
+	</logger>
 	<logger name="org.springframework" level="OFF" />
 	<logger name="org.hibernate" level="OFF" />
 	<logger name="org.hibernate.SQL" level="OFF" />

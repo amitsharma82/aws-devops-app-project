@@ -47,7 +47,7 @@
 			        <i class="fa fa-user"></i>
 			     </div>            	
 	                <form:input type="text" path="username" class="form-control" placeholder="Username"
-	                            autofocus="true"></form:input>
+	                            readonly="true"></form:input>
 	            </div> 
 	           </div>                   
         	</spring:bind>

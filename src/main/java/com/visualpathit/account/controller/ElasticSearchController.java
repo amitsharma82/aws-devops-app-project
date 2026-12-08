@@ -1,21 +1,10 @@
 package com.visualpathit.account.controller;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
-import org.apache.http.HttpHost;
-import org.elasticsearch.action.delete.DeleteRequest;
-import org.elasticsearch.action.delete.DeleteResponse;
-import org.elasticsearch.action.get.GetRequest;
-import org.elasticsearch.action.get.GetResponse;
-import org.elasticsearch.action.index.IndexRequest;
-import org.elasticsearch.action.index.IndexResponse;
-import org.elasticsearch.action.update.UpdateRequest;
-import org.elasticsearch.action.update.UpdateResponse;
-import org.elasticsearch.client.RequestOptions;
-import org.elasticsearch.client.RestHighLevelClient;
-import org.elasticsearch.xcontent.XContentBuilder;
-import org.elasticsearch.xcontent.XContentFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -23,12 +12,23 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.visualpathit.account.model.User;
 import com.visualpathit.account.service.UserService;
 import com.visualpathit.account.utils.ElasticsearchUtil;
 
+import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.elasticsearch.core.DeleteResponse;
+import co.elastic.clients.elasticsearch.core.GetResponse;
+import co.elastic.clients.elasticsearch.core.IndexResponse;
+import co.elastic.clients.elasticsearch.core.UpdateResponse;
+import co.elastic.clients.transport.ElasticsearchTransport;
+
 @Controller
 public class ElasticSearchController {
+
+    private static final String INDEX = "users";
 
     @Autowired
     private UserService userService;
@@ -37,23 +37,23 @@ public class ElasticSearchController {
     public String insert(final Model model) throws IOException {
         List<User> users = userService.getList();
 
-        try (RestHighLevelClient client = ElasticsearchUtil.getRestHighLevelClient()) {
+        try (ElasticsearchTransport transport = ElasticsearchUtil.openTransport()) {
+            ElasticsearchClient client = ElasticsearchUtil.client(transport);
             for (User user : users) {
-                IndexRequest indexRequest = new IndexRequest("users", "_doc", String.valueOf(user.getId()))
-                        .source(XContentFactory.jsonBuilder()
-                                .startObject()
-                                .field("name", user.getUsername())
-                                .field("DOB", user.getDateOfBirth())
-                                .field("fatherName", user.getFatherName())
-                                .field("motherName", user.getMotherName())
-                                .field("gender", user.getGender())
-                                .field("nationality", user.getNationality())
-                                .field("phoneNumber", user.getPhoneNumber())
-                                .endObject());
+                Map<String, Object> doc = new LinkedHashMap<>();
+                doc.put("name", user.getUsername());
+                doc.put("DOB", user.getDateOfBirth());
+                doc.put("fatherName", user.getFatherName());
+                doc.put("motherName", user.getMotherName());
+                doc.put("gender", user.getGender());
+                doc.put("nationality", user.getNationality());
+                doc.put("phoneNumber", user.getPhoneNumber());
 
-                IndexResponse response = client.index(indexRequest, RequestOptions.DEFAULT);
-                String res = response.getResult().toString();
-                System.out.println(res);
+                IndexResponse response = client.index(i -> i
+                        .index(INDEX)
+                        .id(String.valueOf(user.getId()))
+                        .document(doc));
+                System.out.println(response.result().jsonValue());
             }
         }
 
@@ -62,43 +62,48 @@ public class ElasticSearchController {
     }
 
     @RequestMapping(value = "/rest/users/view/{id}", method = RequestMethod.GET)
-    public String view(@PathVariable final String id, final Model model) throws IOException {
-        try (RestHighLevelClient client = ElasticsearchUtil.getRestHighLevelClient()) {
-            GetRequest getRequest = new GetRequest("users", "_doc", id);
-            GetResponse getResponse = client.get(getRequest, RequestOptions.DEFAULT);
+    public String view(@PathVariable("id") final String id, final Model model) throws IOException {
+        try (ElasticsearchTransport transport = ElasticsearchUtil.openTransport()) {
+            GetResponse<ObjectNode> response = ElasticsearchUtil.client(transport)
+                    .get(g -> g.index(INDEX).id(id), ObjectNode.class);
 
-            System.out.println(getResponse.getSourceAsString());
-            model.addAttribute("res", getResponse.getSource().get("name"));
+            ObjectNode source = response.found() ? response.source() : null;
+            if (source != null) {
+                JsonNode name = source.get("name");
+                model.addAttribute("result", name == null ? null : name.asText());
+            } else {
+                model.addAttribute("result", "User not found");
+            }
         }
 
         return "elasticeSearchRes";
     }
 
-    @RequestMapping(value = "/rest/users/update/{id}", method = RequestMethod.GET)
-    public String update(@PathVariable final String id, final Model model) throws IOException {
-        try (RestHighLevelClient client = ElasticsearchUtil.getRestHighLevelClient()) {
-            UpdateRequest updateRequest = new UpdateRequest("users", "_doc", id)
-                    .doc(XContentFactory.jsonBuilder()
-                            .startObject()
-                            .field("gender", "male")
-                            .endObject());
+    // POST so that a link or image tag cannot trigger it, and so CSRF protection applies.
+    @RequestMapping(value = "/rest/users/update/{id}", method = RequestMethod.POST)
+    public String update(@PathVariable("id") final String id, final Model model) throws IOException {
+        try (ElasticsearchTransport transport = ElasticsearchUtil.openTransport()) {
+            UpdateResponse<ObjectNode> response = ElasticsearchUtil.client(transport)
+                    .update(u -> u.index(INDEX).id(id).doc(Map.of("gender", "male")), ObjectNode.class);
 
-            UpdateResponse updateResponse = client.update(updateRequest, RequestOptions.DEFAULT);
-            System.out.println(updateResponse.status());
-            model.addAttribute("res", updateResponse.status());
+            String result = response.result().jsonValue();
+            System.out.println(result);
+            model.addAttribute("result", result);
         }
 
         return "elasticeSearchRes";
     }
 
-    @RequestMapping(value = "/rest/users/delete/{id}", method = RequestMethod.GET)
-    public String delete(@PathVariable final String id, final Model model) throws IOException {
-        try (RestHighLevelClient client = ElasticsearchUtil.getRestHighLevelClient()) {
-            DeleteRequest deleteRequest = new DeleteRequest("users", "_doc", id);
-            DeleteResponse deleteResponse = client.delete(deleteRequest, RequestOptions.DEFAULT);
+    // POST so that a link or image tag cannot trigger it, and so CSRF protection applies.
+    @RequestMapping(value = "/rest/users/delete/{id}", method = RequestMethod.POST)
+    public String delete(@PathVariable("id") final String id, final Model model) throws IOException {
+        try (ElasticsearchTransport transport = ElasticsearchUtil.openTransport()) {
+            DeleteResponse response = ElasticsearchUtil.client(transport)
+                    .delete(d -> d.index(INDEX).id(id));
 
-            System.out.println(deleteResponse.getResult().toString());
-            model.addAttribute("res", deleteResponse.getResult().toString());
+            String result = response.result().jsonValue();
+            System.out.println(result);
+            model.addAttribute("result", result);
         }
 
         return "elasticeSearchRes";

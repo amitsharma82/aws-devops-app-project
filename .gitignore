@@ -1,4 +1,40 @@
+# --- Secrets -------------------------------------------------------------
+# Real credentials live in .env (read by docker-compose). Keep the template.
 .env
 **/.env
-.vagrant/
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Build output (Maven) -----------------------------------------------
 /target/
+*.war
+*.class
+dependency-reduced-pom.xml
+
+# --- Docker / local runtime data ----------------------------------------
+# Old bind-mount folders; compose now uses named volumes instead.
+/volumes/
+docker-compose.override.yml
+
+# --- Tool output --------------------------------------------------------
+# Working files from the Java upgrade tool (not part of the project).
+.github/modernize/
+
+# --- Logs ---------------------------------------------------------------
+*.log
+logs/
+
+# --- IDE / editor -------------------------------------------------------
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# --- OS -----------------------------------------------------------------
+.DS_Store
+Thumbs.db
