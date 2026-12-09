@@ -1,0 +1,187 @@
+# E-Mart local stack: 6 containers.
+#
+#   Browser -> gateway (host port 80) -> ui         (Angular)
+#                                     -> emart-api  (Node)  -> mongo
+#                                     -> books-api  (Java)  -> mysql
+#
+# Containers reach each other by service name through Docker's DNS,
+# for example http://emart-api:5000 or mysql:3306.
+#
+# Networks:
+#   frontend    gateway, ui, emart-api, books-api. The only network with a
+#               published port, and only the gateway publishes one.
+#   emart-data  emart-api <-> mongo. Internal: no route to the internet.
+#   books-data  books-api <-> mysql. Internal: no route to the internet.
+# So the UI and gateway cannot reach the databases, and neither database
+# is reachable from your machine.
+#
+# Usage: copy .env.example to .env, set every value in the "Docker Compose"
+# section, then run: docker compose up -d --build
+
+name: emart
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Hardening for the application containers: no extra Linux capabilities,
+# no privilege escalation, and a read-only filesystem with a writable /tmp.
+x-app-hardening: &app-hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  gateway:
+    build: ./gateway
+    image: emart/gateway:${IMAGE_TAG:-dev}
+    <<: *app-hardening
+    ports:
+      - "${GATEWAY_PORT:-80}:8080"
+    networks:
+      - frontend
+    # Started, not healthy: the gateway resolves backend names at request
+    # time, so the site stays up even if one API is unhealthy.
+    depends_on:
+      ui:
+        condition: service_started
+      emart-api:
+        condition: service_started
+      books-api:
+        condition: service_started
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+
+  ui:
+    build: ./client-angular
+    image: emart/ui:${IMAGE_TAG:-dev}
+    <<: *app-hardening
+    networks:
+      - frontend
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+
+  emart-api:
+    build: ./emartapi-nodejs
+    image: emart/emart-api:${IMAGE_TAG:-dev}
+    <<: *app-hardening
+    environment:
+      PORT: "5000"
+      MONGO_URI: "mongodb://${MONGO_APP_USER:?set MONGO_APP_USER in .env}:${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD in .env}@mongo:27017/epoc?authSource=epoc"
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env}
+      SMTP_PORT: ${SMTP_PORT:?set SMTP_PORT in .env}
+      SMTP_SECURE: ${SMTP_SECURE:?set SMTP_SECURE in .env}
+      SMTP_USER: ${SMTP_USER:?set SMTP_USER in .env}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?set SMTP_PASSWORD in .env}
+      SMTP_FROM: ${SMTP_FROM:?set SMTP_FROM in .env}
+      # The browser reaches the API through the gateway, so the gateway's
+      # address is the allowed origin.
+      CORS_ORIGINS: ${PUBLIC_ORIGIN:-http://localhost}
+    volumes:
+      # Uploaded product images. On first start Docker copies the image's
+      # sample pictures into the empty volume.
+      - emart-images:/app/images
+    networks:
+      - frontend     # reached by the gateway; outbound SMTP goes this way
+      - emart-data   # reaches mongo
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *default-logging
+
+  books-api:
+    build: ./bookapi-java
+    image: emart/books-api:${IMAGE_TAG:-dev}
+    <<: *app-hardening
+    environment:
+      SERVER_PORT: "9000"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/books?allowPublicKeyRetrieval=true&useSSL=false"
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:?set SPRING_DATASOURCE_USERNAME in .env}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?set SPRING_DATASOURCE_PASSWORD in .env}
+      CORS_ALLOWED_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
+    networks:
+      - frontend
+      - books-data
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+    # The JVM uses up to 75% of this for its heap (-XX:MaxRAMPercentage=75).
+    mem_limit: 512m
+    logging: *default-logging
+
+  mongo:
+    # Tag mongo:8.0 (MongoDB 8.0.40), pinned by digest.
+    image: mongo@sha256:c64925bc6136f6046740ea268a9d0e6a989121bbc4bb788c944520005c368fb6
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
+      # Read by mongo/init/01-create-app-user.js on first start.
+      MONGO_APP_USER: ${MONGO_APP_USER:?set MONGO_APP_USER in .env}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD in .env}
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - emart-data
+    # Pings through the container's network address, not 127.0.0.1. During
+    # first-start setup MongoDB listens only on 127.0.0.1, so the check
+    # stays unhealthy until the app user exists and the real server is up.
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --host \"$$(hostname -i)\" --eval 'quit(db.adminCommand({ping: 1}).ok ? 0 : 1)'"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+
+  mysql:
+    # Tag mysql:8.4 (MySQL 8.4.13 LTS), pinned by digest.
+    image: mysql@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      # Created on first start with full rights on the books database only.
+      # Flyway, run by books-api, creates the tables.
+      MYSQL_DATABASE: books
+      MYSQL_USER: ${SPRING_DATASOURCE_USERNAME:?set SPRING_DATASOURCE_USERNAME in .env}
+      MYSQL_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?set SPRING_DATASOURCE_PASSWORD in .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - books-data
+    # During first-start setup MySQL runs without TCP networking, so this
+    # check over 127.0.0.1 stays unhealthy until setup has finished.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+
+networks:
+  frontend:
+  emart-data:
+    internal: true
+  books-data:
+    internal: true
+
+volumes:
+  mongo-data:
+  mysql-data:
+  emart-images:
