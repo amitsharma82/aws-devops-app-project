@@ -1,0 +1,11 @@
+target
+.mvn
+mvnw
+mvnw.cmd
+.env
+.env.*
+.idea
+.vscode
+*.iml
+Dockerfile
+.dockerignore

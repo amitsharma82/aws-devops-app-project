@@ -1,0 +1,10 @@
+node_modules
+dist
+.angular
+coverage
+e2e
+npm-debug.log*
+.env
+.env.*
+Dockerfile
+.dockerignore
