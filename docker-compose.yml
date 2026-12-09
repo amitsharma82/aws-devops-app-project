@@ -12,6 +12,10 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
       MYSQL_DATABASE: accounts
+      # The official MySQL image creates this user with privileges on MYSQL_DATABASE
+      # when initializing a fresh data volume.
+      MYSQL_USER: ${APP_DB_USERNAME:?Set APP_DB_USERNAME in .env}
+      MYSQL_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
     volumes:
       - vprodb-data:/var/lib/mysql
     healthcheck:
@@ -51,9 +55,8 @@ services:
     image: vprofile-app:latest
     container_name: vproapp
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      APP_DB_USERNAME: ${APP_DB_USERNAME:-root}
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-${MYSQL_ROOT_PASSWORD}}
+      APP_DB_USERNAME: ${APP_DB_USERNAME:?Set APP_DB_USERNAME in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
       ELASTICSEARCH_HOST: vproes01
