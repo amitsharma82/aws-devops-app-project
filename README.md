@@ -3,8 +3,10 @@
 ## Handoff status
 
 This repository contains the Angular storefront, E-Mart Node.js API, and Java
-Books API source. Docker, gateway, CI, and orchestration files are intentionally
-not included; creating those is the DevOps exercise.
+Books API source, plus Dockerfiles for each service, an Nginx gateway and a
+Docker Compose stack that runs everything locally (see
+[Run with Docker Compose](#run-with-docker-compose)). CI, registry and
+production orchestration files are not included yet.
 
 The source now has external runtime configuration, a Flyway migration for the
 Books API, and API health endpoints. It is **not approved for production yet**.
@@ -27,7 +29,7 @@ with empty databases.
 ### Network diagram
 
 ```text
-PRODUCTION TARGET (deployment files are intentionally not included)
+PRODUCTION TARGET (docker-compose.yml implements this locally, HTTP only)
 
   PUBLIC NETWORK
   Browser
@@ -35,9 +37,9 @@ PRODUCTION TARGET (deployment files are intentionally not included)
     v
   Nginx gateway :80 / :443  [the only public service; TLS terminates here]
     |
-    +-- GET / ---------> Angular static server :80
+    +-- GET / ---------> Angular static server :8080
     |
-    +-- /api/* --------> E-Mart Node API :5000
+    +-- /api/*, /images/* --> E-Mart Node API :5000
     |                      |-- /health/live and /health/ready
     |                      |-- MongoDB TCP :27017 --> database epoc --> data volume
     |                      |-- SMTP -------------> SMTP_HOST:SMTP_PORT (example :587)
@@ -71,13 +73,16 @@ and `SPRING_DATASOURCE_URL`. SMTP connects to `SMTP_HOST` on `SMTP_PORT`
 | Port | Service | Network use |
 | ---: | --- | --- |
 | 80 / 443 | Nginx gateway | Public HTTP / HTTPS entry point |
-| 80 | Angular static server | Internal production UI service |
+| 8080 | Angular static server | Internal UI service (non-root Nginx, so not 80) |
 | 4200 | Angular CLI | Local development only; proxy in `proxy.conf.json` |
-| 5000 | Node.js API | Internal `/api/*`; health endpoints on same port |
+| 5000 | Node.js API | Internal `/api/*` and `/images/*`; health endpoints on same port |
 | 9000 | Java Books API | Internal `/webapi/*`; health endpoints on same port |
 | 27017 | MongoDB | Private Node API connection |
 | 3306 | MySQL | Private Java API connection |
 | `SMTP_PORT` | SMTP provider | Outbound Node API email; example uses 587 |
+
+The gateway must also route `/images/*` to the Node API and pass the original
+`Host` header: the Node API builds uploaded image URLs from it.
 
 Examples: `GET /api/shop/info`, `GET /webapi/books`. The browser uses
 same-origin API paths in production. Container-only service names are for
@@ -167,6 +172,44 @@ routes. The separate Books service has been corrected to use `/webapi/books`.
   `emartapi-nodejs/images`. Mount persistent storage there if uploads must
   survive container replacement.
 
+## Run with Docker Compose
+
+`docker-compose.yml` runs six containers that reach each other by service
+name: `gateway`, `ui`, `emart-api`, `books-api`, `mongo` and `mysql`.
+
+```sh
+cp .env.example .env     # then set every value, including the
+                         # "Docker Compose" section
+docker compose up -d --build
+docker compose ps        # wait until all six are healthy
+open http://localhost
+```
+
+| Service | Built from | Listens on | Networks |
+| --- | --- | ---: | --- |
+| `gateway` | `gateway/` | 8080, published as `GATEWAY_PORT` (80) | frontend |
+| `ui` | `client-angular/` | 8080 | frontend |
+| `emart-api` | `emartapi-nodejs/` | 5000 | frontend, emart-data |
+| `books-api` | `bookapi-java/` | 9000 | frontend, books-data |
+| `mongo` | `mongo:8.0` | 27017 | emart-data |
+| `mysql` | `mysql:8.4` | 3306 | books-data |
+
+- Only the gateway publishes a port. `emart-data` and `books-data` are
+  internal networks, so each database is reachable only by its own API and
+  has no internet access.
+- Compose sets `MONGO_URI`, `SPRING_DATASOURCE_URL` and the CORS origins
+  itself, using service names. On first start, `mongo/init/` creates the
+  `emart_app` user (readWrite on `epoc`) and MySQL creates the `books`
+  database and its user; Flyway then creates the tables.
+- Data lives in the `mongo-data`, `mysql-data` and `emart-images` volumes.
+  `docker compose down` keeps them; `docker compose down -v` deletes all data.
+  Database users and passwords are applied only when a volume is first created.
+- Application containers run as non-root with a read-only filesystem, no Linux
+  capabilities and memory limits.
+- To create the first admin:
+  `docker compose exec -e ADMIN_EMAIL=... -e ADMIN_PASSWORD=... -e ADMIN_CARD_ID=... -e ADMIN_FIRST_NAME=... -e ADMIN_LAST_NAME=... -e ADMIN_CITY=... -e ADMIN_STREET=... emart-api node scripts/create-admin.js`
+  (the image has no npm).
+
 ## Build and test
 
 Run each service in its own terminal. Start MongoDB and MySQL first and export
@@ -199,6 +242,10 @@ cd bookapi-java
 ./mvnw package
 ```
 
+The `.mvn/wrapper/` files are missing from the repository, so `./mvnw` does not
+work until the wrapper is regenerated. The Docker build uses the official Maven
+image instead, and runs the tests during `docker build`.
+
 The Java test profile uses an in-memory H2 database. The production API uses
 MySQL and the Flyway migration. Angular tests require a ChromeHeadless
 installation.
@@ -216,8 +263,19 @@ not approved production versions:
 | MongoDB | `mongo:4` |
 | MySQL | `mysql:8.0.33` |
 
-Choose maintained versions compatible with the application, test them, and
-pin exact tags or image digests. Avoid floating tags such as `latest`. The
+The Docker setup now uses these, each pinned by digest:
+
+| Workload | Image |
+| --- | --- |
+| Node API, Angular build stage | `node:24-alpine` (Node 24.24.0) |
+| Angular web server, gateway | `nginxinc/nginx-unprivileged:mainline-alpine` (1.31.7) |
+| Java build / runtime | `maven:3.9-eclipse-temurin-11` / `eclipse-temurin:11-jre-alpine` |
+| MongoDB | `mongo:8.0` (8.0.40) |
+| MySQL | `mysql:8.4` (8.4.13 LTS) |
+
+Flyway 6.4.4 (from Spring Boot 2.3.1) logs that MySQL 8.4 is newer than it has
+been tested with; the migration works. Choose maintained versions compatible
+with the application, test them, and pin exact tags or image digests. Avoid floating tags such as `latest`. The
 Node API now requires Node.js `>=20.19`; the Angular 12/Webpack build is old
 and needs modernization before using a current production build image.
 
@@ -236,17 +294,18 @@ and needs modernization before using a current production build image.
    no authentication. Decide the intended access-control design before
    exposing write operations publicly. Rotate any credentials that were
    previously committed.
-3. **Build separate images** for the UI, Node API, and Java API. Publish them
-   to an approved registry with immutable release tags.
+3. **Publish images.** Separate images for the UI, Node API, Java API and
+   gateway now build from this repository. Publish them to an approved
+   registry with immutable release tags.
 4. **Provision MongoDB and MySQL** with secrets, network policy, durable
    storage, backups, and tested restore procedures.
-5. **Create gateway/ingress routing** for the UI, `/api` to Node port 5000, and
-   `/webapi` to Java port 9000. Enable TLS and restrict browser origins.
+5. **Enable TLS on the gateway.** `gateway/` routes the UI, `/api` and
+   `/images` to Node port 5000, and `/webapi` to Java port 9000, over HTTP
+   only. Add TLS and set `PUBLIC_ORIGIN` to the production origin.
 6. **Define operations requirements:** resources, scaling, logs/metrics,
    alerts, release strategy, and rollback procedure; then smoke-test health
    and API endpoints through the intended network paths.
 
-Dockerfiles, Compose, Jenkins, Helm/Kubernetes manifests, gateway configuration,
-registry details, production domain/TLS values, and resource/SLO requirements
-are intentionally not supplied; they need to be created or agreed by the
-DevOps team.
+Jenkins or other CI, Helm/Kubernetes manifests, registry details, production
+domain/TLS values, and resource/SLO requirements are not supplied yet; they
+need to be created or agreed by the DevOps team.
