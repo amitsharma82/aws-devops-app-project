@@ -14,5 +14,8 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 8080
 
+# Shell form on purpose: "|| exit 1" turns any wget error into the exit code 1
+# Docker expects for unhealthy (2 is reserved).
+# hadolint ignore=DL3025
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

@@ -6,21 +6,30 @@ const cors = require("cors");
 const colors = require("colors");
 
 const { mongoURI, port, corsOrigins } = require("./config/keys");
+const { isAllowedOrigin } = require("./config/cors");
 
 const userRoutes = require("./routes/user");
 const shopRoutes = require("./routes/shop");
 
 
 const app = express();
+// The gateway matches paths case-sensitively (its login rate limit is on
+// /api/user/), so Express must too: otherwise /api/User/login would be
+// served while skipping the limit.
+app.set("case sensitive routing", true);
 
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || corsOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error("Origin is not allowed by CORS"));
+const corsRejected = new Error("Origin is not allowed by CORS");
+app.use(cors((req, callback) => {
+  if (isAllowedOrigin(req.headers.origin, req.headers.host, corsOrigins)) {
+    return callback(null, { origin: true });
   }
+  return callback(corsRejected);
 }));
+// A rejected cross-site request gets a 403, not Express's default 500.
+app.use((err, req, res, next) => {
+  if (err === corsRejected) return res.status(403).json({ success: false, message: err.message });
+  return next(err);
+});
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(express.json());

@@ -10,6 +10,10 @@ module.exports = function validateCategoryInput(data) {
     errors.cat_name = "Category must be between 2 and 30 characters";
   }
 
+  if (!/^[^<>]*$/.test(data.cat_name)) {
+    errors.cat_name = "Category must not contain < or >";
+  }
+
   if (Validator.isEmpty(data.cat_name)) {
     errors.cat_name = "Category field is required";
   }

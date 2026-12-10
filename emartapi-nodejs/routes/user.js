@@ -84,10 +84,12 @@ router.post("/login", (req, res) => {
   if (!isValid) return res.status(400).json({ success: false, message: errors });
   const email = req.body.email;
   const password = req.body.password;
-  User.findOne({ email }).then(user => {
+  // One message for both failures, so the response does not reveal which
+  // emails are registered.
+  const loginFailed = "Email or password is incorrect";
+  User.findOne({ email }).select("+password").then(user => {
     if (!user) {
-      errors.email = "User not found";
-      return res.status(400).json({ success: false, message: errors.email });
+      return res.status(400).json({ success: false, message: loginFailed });
     }
     bcrypt.compare(password, user.password).then(isMatch => {
       if (isMatch) {
@@ -95,7 +97,10 @@ router.post("/login", (req, res) => {
         const payload = {
           id: user.id,
           fname: user.fname,
-          lname: user.lname
+          lname: user.lname,
+          // The Books API reads the role from the token. The Node API
+          // checks it in the database instead, so it is never stale there.
+          role: user.role
         };
         // Sign token
         jwt.sign(payload, secretOrKey, { algorithm: "HS256", expiresIn: "1h" }, (err, token) => {
@@ -115,8 +120,7 @@ router.post("/login", (req, res) => {
           return res.json({ success: true, message: "Token was assigned", token, user: safeUser });
         });
       } else {
-        errors.password = "Password is incorrect";
-        return res.status(400).json({ success: false, message: errors.password });
+        return res.status(400).json({ success: false, message: loginFailed });
       }
     }).catch(error => {
       console.error("Login failed:", error);

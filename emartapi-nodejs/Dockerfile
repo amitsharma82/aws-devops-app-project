@@ -1,6 +1,6 @@
 # E-Mart Node.js API
 # Node 24 LTS on Alpine, pinned by digest (tag node:24-alpine, Node v24.24.0).
-FROM node:24-alpine@sha256:7d55d6023106f9c90ddf946e98fcbc979b53c2f5141e7b5b9fd3d115330e832a
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
 
 ENV NODE_ENV=production \
     PORT=5000
@@ -33,7 +33,7 @@ EXPOSE 5000
 
 # Uses Node's built-in fetch, so the image needs no curl or wget.
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
 # Run node directly rather than through npm start, so SIGTERM reaches
 # the app's graceful shutdown handler in server.js.
