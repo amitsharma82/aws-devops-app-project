@@ -10,8 +10,7 @@ production orchestration files are not included yet.
 
 The source now has external runtime configuration, a Flyway migration for the
 Books API, and API health endpoints. It is **not approved for production yet**.
-The Angular and Spring Boot stacks are old, and the Angular dependency audit
-still reports critical findings. Review the release blockers below.
+Review the release blockers below.
 
 No database dump, backup, or seed data was supplied. The application starts
 with empty databases.
@@ -81,8 +80,13 @@ and `SPRING_DATASOURCE_URL`. SMTP connects to `SMTP_HOST` on `SMTP_PORT`
 | 3306 | MySQL | Private Java API connection |
 | `SMTP_PORT` | SMTP provider | Outbound Node API email; example uses 587 |
 
-The gateway must also route `/images/*` to the Node API and pass the original
-`Host` header: the Node API builds uploaded image URLs from it.
+The gateway must also route `/images/*` to the Node API on the same origin as
+the UI: product image URLs are stored as `/images/<file>` paths.
+
+The gateway also sends a Content-Security-Policy (scripts only from the same
+origin) and rate-limits `/api/user/` (login and registration) to 10 requests a
+minute per client IP. Behind a load balancer, configure Nginx's real-IP
+module so the limit applies per client.
 
 Examples: `GET /api/shop/info`, `GET /webapi/books`. The browser uses
 same-origin API paths in production. Container-only service names are for
@@ -119,7 +123,7 @@ Optional:
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `5000` | HTTP listen port |
-| `CORS_ORIGINS` | `http://localhost:4200` | Comma-separated allowed browser origins |
+| `CORS_ORIGINS` | `http://localhost:4200` | Comma-separated allowed cross-site browser origins (same-origin requests are always allowed; others get 403) |
 
 The API requires Node.js `>=20.19`. It fails at startup if required settings
 are missing or invalid. SMTP delivery failures are logged and do not undo a
@@ -140,6 +144,10 @@ an existing account.
 | `SPRING_DATASOURCE_USERNAME` | required | Database application user |
 | `SPRING_DATASOURCE_PASSWORD` | required | Database password |
 | `CORS_ALLOWED_ORIGIN` | `http://localhost:4200` | Allowed browser origin |
+| `JWT_SECRET` | required | The Node API's signing key, to verify login tokens; at least 32 characters |
+
+Reading books is public. Creating a book needs a login token from the Node
+API; updating and deleting need an admin token (role 1 in the token).
 
 Use a least-privilege database account, not `root`. Create the database before
 the API starts.
@@ -147,8 +155,8 @@ the API starts.
 ### Angular storefront
 
 The app calls `/api` and `/webapi` on the same origin. During development,
-`npm start` uses `client-angular/proxy.conf.json` to proxy those paths to local
-APIs on ports 5000 and 9000. In production, the gateway must provide equivalent
+`npm start` uses `client-angular/proxy.conf.json` to proxy those paths, and
+`/images` for product images, to local APIs on ports 5000 and 9000. In production, the gateway must provide equivalent
 routes. The separate Books service has been corrected to use `/webapi/books`.
 
 ## Data, migrations, and health
@@ -220,7 +228,7 @@ Angular:
 ```sh
 cd client-angular
 npm ci
-npm test -- --watch=false --browsers=ChromeHeadless
+npm test
 npm run build
 npm start
 ```
@@ -242,13 +250,15 @@ cd bookapi-java
 ./mvnw package
 ```
 
-The `.mvn/wrapper/` files are missing from the repository, so `./mvnw` does not
-work until the wrapper is regenerated. The Docker build uses the official Maven
-image instead, and runs the tests during `docker build`.
+The Books API uses Spring Boot 4.2 and needs a Java 25 JDK. `./mvnw` downloads
+Maven 3.9.16 on first use and checks its SHA-256, which needs `unzip` installed.
+Without a local JDK, run the tests in the Maven image the Dockerfile uses:
+`docker run --rm -v "$PWD":/w -w /w maven:3.9-eclipse-temurin-25 mvn -B test`.
+`docker build` also runs them.
 
 The Java test profile uses an in-memory H2 database. The production API uses
-MySQL and the Flyway migration. Angular tests require a ChromeHeadless
-installation.
+MySQL and the Flyway migration. Angular unit tests use Vitest with jsdom; this
+project does not currently define a browser end-to-end test suite.
 
 ## Container image references
 
@@ -269,30 +279,29 @@ The Docker setup now uses these, each pinned by digest:
 | --- | --- |
 | Node API, Angular build stage | `node:24-alpine` (Node 24.24.0) |
 | Angular web server, gateway | `nginxinc/nginx-unprivileged:mainline-alpine` (1.31.7) |
-| Java build / runtime | `maven:3.9-eclipse-temurin-11` / `eclipse-temurin:11-jre-alpine` |
+| Java build / runtime | `maven:3.9-eclipse-temurin-25` / `eclipse-temurin:25-jre-alpine` (Java 25 LTS) |
 | MongoDB | `mongo:8.0` (8.0.40) |
 | MySQL | `mysql:8.4` (8.4.13 LTS) |
 
-Flyway 6.4.4 (from Spring Boot 2.3.1) logs that MySQL 8.4 is newer than it has
-been tested with; the migration works. Choose maintained versions compatible
+Choose maintained versions compatible
 with the application, test them, and pin exact tags or image digests. Avoid floating tags such as `latest`. The
-Node API now requires Node.js `>=20.19`; the Angular 12/Webpack build is old
-and needs modernization before using a current production build image.
+Node API now requires Node.js `>=20.19`; the Angular client currently uses
+Angular 22.
 
 ## Release blockers and DevOps actions
 
-1. **Upgrade and audit dependencies.** The current Angular lockfile audit
-   reports 112 findings; 12 affect production dependencies, including 1
-   critical. Compatible fixes alone cannot resolve them without a major
-   Angular/toolchain upgrade. The Node API's production dependency audit
-   reports no findings, but its full audit has 2 moderate development-only
-   findings. Re-run audits before release. Spring Boot 2.3.1 and the Java 8
-   target also need a supported upgrade plan. The current Angular 12/Webpack
-   build requires a legacy OpenSSL compatibility flag under Node 26; do not
-   carry that workaround into production.
-2. **Confirm application security.** The Books API CRUD routes currently have
-   no authentication. Decide the intended access-control design before
-   exposing write operations publicly. Rotate any credentials that were
+1. **Audit dependencies before release.** The current Angular audit reports no
+   findings. The Node API's production dependency audit reports no findings;
+   its full audit has 2 moderate findings in the development-only `nodemon`
+   dependency tree. The Books API is on Spring Boot 4.2 and Java 25 LTS. Re-run
+   audits when dependencies change.
+2. **Confirm application security.** A full-branch security review found and
+   fixed missing admin checks, cross-user cart and order access, password
+   hashes in responses, stored card numbers, stored XSS, Host header
+   injection, and the unauthenticated Books API (`/verify-stack` checks each
+   one). Still open: HTTPS (item 5). The
+   Books API trusts the role in the token, so a demoted admin keeps write
+   access until the token expires (1 hour). Rotate any credentials that were
    previously committed.
 3. **Publish images.** Separate images for the UI, Node API, Java API and
    gateway now build from this repository. Publish them to an approved
@@ -301,7 +310,8 @@ and needs modernization before using a current production build image.
    storage, backups, and tested restore procedures.
 5. **Enable TLS on the gateway.** `gateway/` routes the UI, `/api` and
    `/images` to Node port 5000, and `/webapi` to Java port 9000, over HTTP
-   only. Add TLS and set `PUBLIC_ORIGIN` to the production origin.
+   only. Add TLS and set `PUBLIC_ORIGIN` to the production origin. Add a
+   `Strict-Transport-Security` header in the same change.
 6. **Define operations requirements:** resources, scaling, logs/metrics,
    alerts, release strategy, and rollback procedure; then smoke-test health
    and API endpoints through the intended network paths.
