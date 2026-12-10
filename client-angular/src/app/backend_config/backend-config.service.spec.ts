@@ -6,7 +6,7 @@ describe('BackendConfigService', () => {
   beforeEach(() => TestBed.configureTestingModule({}));
 
   it('should be created', () => {
-    const service: BackendConfigService = TestBed.get(BackendConfigService);
+    const service: BackendConfigService = TestBed.inject(BackendConfigService);
     expect(service).toBeTruthy();
   });
 });

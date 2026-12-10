@@ -8,5 +8,10 @@
     "target": "http://localhost:9000",
     "secure": false,
     "changeOrigin": true
+  },
+  "/images": {
+    "target": "http://localhost:5000",
+    "secure": false,
+    "changeOrigin": true
   }
 }

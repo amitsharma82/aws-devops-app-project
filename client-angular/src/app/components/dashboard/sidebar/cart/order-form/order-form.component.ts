@@ -1,4 +1,4 @@
-import { Component, OnInit, Input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, OnInit, Input } from "@angular/core";
 // import * as jsPDF from "jspdf";
 import { jsPDF } from "jspdf";
 
@@ -10,6 +10,8 @@ import { User } from "src/app/models/User";
 import { Order } from "src/app/models/Order";
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-order-form",
   templateUrl: "./order-form.component.html",
   styleUrls: ["./order-form.component.css"]

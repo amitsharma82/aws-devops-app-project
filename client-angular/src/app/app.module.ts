@@ -1,9 +1,7 @@
 import { BrowserModule } from "@angular/platform-browser";
 import { NgModule } from "@angular/core";
-import { HttpClientModule, HTTP_INTERCEPTORS } from "@angular/common/http";
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr } from "@angular/common/http";
 import { FormsModule, ReactiveFormsModule } from "@angular/forms";
-// import { AngularFontAwesomeModule } from "angular-font-awesome";
-import { FontAwesomeModule } from "@fortawesome/angular-fontawesome";
 import { AppRoutingModule, routingComponents } from "./app-routing.module";
 // Services
 import { AuthService } from "./services/auth.service";
@@ -25,11 +23,9 @@ import { HighlightPipe } from "./pipes/highlight.pipe";
 import { ShortenPipe } from "./pipes/shorten.pipe";
 import { FooterComponent } from './components/footer/footer.component';
 import { BookComponent } from './components/main/book/book.component';
-import { Axios } from "axios";
 import { BookService } from "./services/book.service";
 import { ProductService } from "./services/product.service";
 import { OrderService } from "./services/order.service";
-import { AxiosHttpService } from "./services/axios-http.service";
 
 @NgModule({
   declarations: [
@@ -53,13 +49,14 @@ import { AxiosHttpService } from "./services/axios-http.service";
     AppRoutingModule,
     
     FormsModule,
-    ReactiveFormsModule,
-    HttpClientModule,
-    // AngularFontAwesomeModule
-    FontAwesomeModule
-    
+    ReactiveFormsModule
   ],
   providers: [
+    // The class-based TokenInterceptorService is registered through
+    // HTTP_INTERCEPTORS below; withInterceptorsFromDi() picks it up.
+    // withXhr(): the XHR backend the old HttpClientModule used. Its callbacks
+    // run in the Angular zone; the v22 default (fetch) runs requests outside it.
+    provideHttpClient(withInterceptorsFromDi(), withXhr()),
     AuthService,
     AuthGuard,
     {
@@ -69,8 +66,7 @@ import { AxiosHttpService } from "./services/axios-http.service";
     },
     BookService,
     ProductService,
-    OrderService,
-    AxiosHttpService
+    OrderService
   ],
   bootstrap: [AppComponent]
 })

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from "@angular/core";
 import { BookService } from 'src/app/services/book.service';
 import { Book } from "src/app/models/Book";
 import { Observable } from 'rxjs';
@@ -7,6 +7,8 @@ import { Product2Service } from 'src/app/services/product2.service';
 import { Product } from 'src/app/models/Product';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-book',
   templateUrl: './book.component.html',
   styleUrls: ['./book.component.css']

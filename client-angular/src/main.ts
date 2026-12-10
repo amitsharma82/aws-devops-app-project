@@ -1,12 +1,12 @@
-import { enableProdMode } from '@angular/core';
-import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
+import { provideZoneChangeDetection } from "@angular/core";
+import { platformBrowser } from "@angular/platform-browser";
 
-import { AppModule } from './app/app.module';
-import { environment } from './environments/environment';
+import { AppModule } from "./app/app.module";
 
-if (environment.production) {
-  enableProdMode();
-}
-
-platformBrowserDynamic().bootstrapModule(AppModule)
+// Angular 21+ is zoneless, and v22 components default to OnPush. This app
+// sets plain fields in subscribe() callbacks and expects the view to update,
+// so it keeps zone-based change detection and every component sets
+// changeDetection: ChangeDetectionStrategy.Eager (the old default).
+platformBrowser()
+  .bootstrapModule(AppModule, { applicationProviders: [provideZoneChangeDetection()] })
   .catch(err => console.error(err));

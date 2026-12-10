@@ -57,13 +57,12 @@
       <!-- category -->
       <span><h5>Choose Category</h5></span>
       <div class="form-group">
-        {{ selectedCategory }}
         <select
           type="text"
           name="category"
           class="form-control"
           id="category"
-          [(ngModel)]="currentProduct.category ? currentProduct.category : initCategory"
+          [ngModel]="currentProduct?.category ? currentProduct.category : initCategory"
           #category="ngModel"
         >
           

@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, OnChanges, SimpleChanges } from "@angular/core";
+import { ChangeDetectionStrategy, Component, OnInit, Input, OnChanges, SimpleChanges } from "@angular/core";
 // Services
 import { ProductService } from "src/app/services/product.service";
 import { OrderService } from "src/app/services/order.service";
@@ -9,6 +9,8 @@ import { Category } from "src/app/models/Category";
 import { User } from "src/app/models/User";
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-products",
   templateUrl: "./products.component.html",
   styleUrls: ["./products.component.css"]

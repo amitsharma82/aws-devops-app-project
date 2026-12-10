@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, OnChanges, SimpleChanges } from "@angular/core";
+import { ChangeDetectionStrategy, Component, Input, OnInit, OnChanges, SimpleChanges } from "@angular/core";
 // Services
 import { AuthService } from "src/app/services/auth.service";
 // Models
@@ -6,13 +6,16 @@ import { Order } from "src/app/models/Order";
 import { User } from "src/app/models/User";
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-notification-panel",
   templateUrl: "./notification-panel.component.html",
   styleUrls: ["./notification-panel.component.css"]
 })
 export class NotificationPanelComponent implements OnInit, OnChanges {
   @Input() user: User;
-  orders: Order[];
+  // The latest order: the login and /current responses pass orders[0].
+  orders: Order;
   total: number = 0;
   // modal & loading
   isLoading: boolean = true;

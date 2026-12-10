@@ -1,9 +1,9 @@
-# E-Mart Angular storefront (Angular 12)
+# E-Mart Angular storefront (Angular 22)
 
 # ---------- Stage 1: build the static files ----------
 # Tag node:24-alpine (Node v24.24.0), pinned by digest. Same base as the
 # Node API.
-FROM node@sha256:7d55d6023106f9c90ddf946e98fcbc979b53c2f5141e7b5b9fd3d115330e832a AS build
+FROM node@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
 
 WORKDIR /app
 
@@ -14,12 +14,9 @@ RUN npm ci
 
 COPY . .
 
-# Angular 12's Webpack uses a hash algorithm that newer OpenSSL disables.
-# The legacy-provider flag is set only for this build step. It never
-# reaches the final image, which serves plain static files with Nginx.
-# NG_CLI_ANALYTICS=false stops the CLI asking about analytics.
-RUN NODE_OPTIONS=--openssl-legacy-provider NG_CLI_ANALYTICS=false \
-    npx ng build --configuration production
+# Unit tests run first (Vitest in Node, no browser needed), so a failing
+# test fails the image build. Analytics are disabled in angular.json.
+RUN npx ng test --watch=false && npx ng build --configuration production
 
 # ---------- Stage 2: serve with Nginx as a non-root user ----------
 # Tag nginxinc/nginx-unprivileged:mainline-alpine (nginx 1.31.7), pinned by
@@ -43,5 +40,8 @@ COPY --from=build /app/dist/client /usr/share/nginx/html
 
 EXPOSE 8080
 
+# Shell form on purpose: "|| exit 1" turns any wget error into the exit code 1
+# Docker expects for unhealthy (2 is reserved).
+# hadolint ignore=DL3025
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

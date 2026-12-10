@@ -1,4 +1,4 @@
-import { Component, OnInit, OnChanges, SimpleChanges } from "@angular/core";
+import { ChangeDetectionStrategy, Component, OnInit, OnChanges, SimpleChanges } from "@angular/core";
 // Services
 import { ProductService } from "src/app/services/product.service";
 // Models
@@ -6,6 +6,8 @@ import { Product } from "src/app/models/Product";
 import { Category } from "src/app/models/Category";
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-admin-form",
   templateUrl: "./admin-form.component.html",
   styleUrls: ["./admin-form.component.css"]

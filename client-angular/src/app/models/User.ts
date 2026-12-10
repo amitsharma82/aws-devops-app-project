@@ -12,13 +12,11 @@ export interface User {
   cart?: {
     status?: string;
     created?: string;
-    items?: [
-      {
-        productId?: string;
-        prod_name?: string;
-        quantity?: number;
-        prod_total?: number;
-      }
-    ];
+    items?: {
+      productId?: string;
+      prod_name?: string;
+      quantity?: number;
+      prod_total?: number;
+    }[];
   };
 }

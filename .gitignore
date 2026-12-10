@@ -6,3 +6,6 @@
 **/dist/
 **/coverage/
 npm-debug.log*
+
+# Angular CLI build cache
+.angular/
