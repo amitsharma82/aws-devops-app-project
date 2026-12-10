@@ -110,6 +110,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:?set SPRING_DATASOURCE_USERNAME in .env}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?set SPRING_DATASOURCE_PASSWORD in .env}
       CORS_ALLOWED_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
+      # Verifies the login tokens the Node API signs with the same secret.
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
     networks:
       - frontend
       - books-data

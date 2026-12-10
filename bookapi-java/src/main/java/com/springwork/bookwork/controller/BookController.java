@@ -41,7 +41,7 @@ public class BookController {
 
 			return new ResponseEntity<>(Books, HttpStatus.OK);
 		} catch (Exception e) {
-			return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 		}
 		
 		
@@ -69,7 +69,7 @@ public class BookController {
 			Book _book = bookRepository.save(new Book(book.getTitle(), book.getDescription(),book.getAuthor(),book.getPublisher(), false));
 			return new ResponseEntity<>(_book, HttpStatus.CREATED);
 		} catch (Exception e) {
-			return new ResponseEntity<>(null, HttpStatus.EXPECTATION_FAILED);
+			return ResponseEntity.status(HttpStatus.EXPECTATION_FAILED).build();
 		}
 		
 	}
@@ -97,6 +97,10 @@ public class BookController {
 	@DeleteMapping("/books/{id}")
 	public ResponseEntity<HttpStatus> deleteBook(@PathVariable("id") long id) {
 		try {
+			// Spring Data 3+ deleteById ignores unknown ids, so check first.
+			if (!bookRepository.existsById(id)) {
+				return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+			}
 			bookRepository.deleteById(id);
 			return new ResponseEntity<>(HttpStatus.NO_CONTENT);
 		} catch (Exception e) {

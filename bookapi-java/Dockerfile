@@ -1,12 +1,10 @@
-# Books Java API (Spring Boot 2.3.1, compiled for Java 8, run on Java 11)
-# Java 11 is officially supported by Spring Boot 2.3 and still receives
-# security updates. Spring Boot 2.3 does not officially support Java 17.
+# Books Java API (Spring Boot 4.2, built and run on Java 25 LTS)
 
 # ---------- Stage 1: build the jar with Maven ----------
-# Uses the official Maven image instead of ./mvnw, because the repo is
-# missing the .mvn/wrapper files that mvnw needs.
-# Tag maven:3.9-eclipse-temurin-11 (Maven 3.9.16), pinned by digest.
-FROM maven@sha256:7bb84a451705605a47d24eb844d4d9ab03e33e131a507db76aafe25db3907f64 AS build
+# Uses the official Maven image, so the build doesn't download Maven through
+# ./mvnw. Keep its Maven version in step with .mvn/wrapper/maven-wrapper.properties.
+# Tag maven:3.9-eclipse-temurin-25 (Maven 3.9.16), pinned by digest.
+FROM maven@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
 
 WORKDIR /build
 
@@ -21,8 +19,8 @@ RUN mvn -B package \
  && cp target/book-work-*.jar /build/app.jar
 
 # ---------- Stage 2: run on a small Java runtime ----------
-# Tag eclipse-temurin:11-jre-alpine (OpenJDK 11.0.33.1), pinned by digest.
-FROM eclipse-temurin@sha256:d289d89758025c4b32e9e4da9ab7d1446a487f0f186a4c1088a0473841641771
+# Tag eclipse-temurin:25-jre-alpine, pinned by digest.
+FROM eclipse-temurin@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89
 
 ENV SERVER_PORT=9000
 
@@ -44,6 +42,9 @@ EXPOSE 9000
 
 # /health/ready returns 200 only when MySQL is reachable. Spring Boot and
 # Flyway take a while to start, hence the longer start period.
+# Shell form on purpose: it expands ${SERVER_PORT}, and "|| exit 1" turns any
+# wget error into the exit code 1 Docker expects for unhealthy (2 is reserved).
+# hadolint ignore=DL3025
 HEALTHCHECK --interval=15s --timeout=3s --start-period=60s --retries=3 \
   CMD wget -q -O /dev/null "http://127.0.0.1:${SERVER_PORT}/health/ready" || exit 1
 
